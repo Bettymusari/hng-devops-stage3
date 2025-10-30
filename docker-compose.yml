@@ -7,6 +7,7 @@ services:
       - "${PORT}:80"
     volumes:
       - ./nginx.conf.template:/etc/nginx/nginx.conf:ro
+      - nginx_logs:/var/log/nginx
     depends_on:
       - app_blue
       - app_green
@@ -26,3 +27,22 @@ services:
       - RELEASE_ID=${RELEASE_ID_GREEN}
     ports:
       - "8082:3000"
+
+  alert_watcher:
+    image: python:3.9-alpine
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/app
+      - nginx_logs:/var/log/nginx 
+    working_dir: /app
+    command: sh -c "pip install -r requirements.txt && python watcher.py"
+    environment:
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL}
+      - ERROR_RATE_THRESHOLD=${ERROR_RATE_THRESHOLD:-2}
+      - WINDOW_SIZE=${WINDOW_SIZE:-200}
+      - ALERT_COOLDOWN_SEC=${ALERT_COOLDOWN_SEC:-300}
+      - ACTIVE_POOL=${ACTIVE_POOL:-blue}
+    depends_on:
+      - nginx
+volumes:
+  nginx_logs:
